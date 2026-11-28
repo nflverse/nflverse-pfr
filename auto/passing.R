@@ -6,7 +6,7 @@ get_passing <- function(s) {
 
   raw_url <- glue::glue("https://www.pro-football-reference.com/years/{s}/passing_advanced.htm")
 
-  raw_html <- rvest::read_html(raw_url)
+  raw_html <- .pfr_read_html(raw_url)
 
   # get player IDs --------------------------------------------------------
 
