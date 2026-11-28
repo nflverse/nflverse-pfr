@@ -5,6 +5,9 @@ on:
   #   # every day at 0,6,12,18 UTC in Jan, Feb 1-15, Sep-Dec
   #   - cron: '0 */6 * 9-12,1 *'
   #   - cron: '0 */6 1-15 2 *'
+  # TEMPORARY test trigger, remove before merge
+  push:
+    branches: [migrate/nflverse-actions]
   workflow_dispatch:
     inputs:
       datasets:
