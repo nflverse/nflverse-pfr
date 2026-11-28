@@ -1,0 +1,98 @@
+on:
+  # Started every 6 hours in season by guga31bb's cron via workflow_dispatch.
+  # GitHub's schedule fired hours late and duplicated those runs.
+  # schedule:
+  #   # every day at 0,6,12,18 UTC in Jan, Feb 1-15, Sep-Dec
+  #   - cron: '0 */6 * 9-12,1 *'
+  #   - cron: '0 */6 1-15 2 *'
+  workflow_dispatch:
+    inputs:
+      datasets:
+        description: 'Which data to update (current season)'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - snap_counts
+          - adv_stats
+
+name: Update Snap Counts and Advanced Stats
+
+# Never run two updates at the same time.
+concurrency:
+  group: update-pfr-data
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  update_setup:
+    runs-on: ubuntu-latest
+    name: update_setup
+    outputs:
+      jobs: ${{ steps.jobs.outputs.jobs }}
+    steps:
+      - id: jobs
+        name: Query jobs
+        env:
+          DATASETS: ${{ inputs.datasets || 'all' }}
+        run: |
+          set -euo pipefail
+
+          case "$DATASETS" in
+            all)                   types="snap_counts adv_stats" ;;
+            snap_counts|adv_stats) types="$DATASETS" ;;
+            *) echo "::error::Unknown datasets value '$DATASETS'"; exit 1 ;;
+          esac
+
+          # adv_stats: game level stats first, then season level stats
+          jobs=$(jq -cn --arg types "$types" '
+            $types | split(" ") | map({type: ., scripts: {
+              snap_counts: "auto/update_snap_counts.R",
+              adv_stats: "auto/update_adv_stats.R auto/update_adv_season_stats.R"}[.]})')
+          echo "Jobs: $jobs"
+          echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
+
+  update:
+    needs: update_setup
+    name: Update ${{ matrix.type }}
+    runs-on: ubuntu-latest
+    container: ghcr.io/nflverse/r-runner:latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.update_setup.outputs.jobs) }}
+    steps:
+      # Checkout + nflverse packages at their latest commit. Installs this
+      # repo's DESCRIPTION dependencies, the scripts use pkgload::load_all().
+      - uses: nflverse/actions/setup@v1
+        with:
+          packages: nflverse/nflverse-data nflverse/nflreadr nflverse/undercover
+
+      # write access to this repo's raw releases (piggyback) and nflverse-data
+      # (nflverse_save) only. Minted after setup, which installs unpinned
+      # GitHub code.
+      - id: upload-token
+        uses: nflverse/actions/app-token@v1
+        with:
+          client-id: ${{ vars.NFLVERSE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.NFLVERSE_APP_PRIVATE_KEY }}
+          repositories: nflverse-pfr, nflverse-data
+          contents: write
+
+      - name: Release ${{ matrix.type }}
+        run: |
+          set -e
+          for script in $SCRIPTS; do
+            echo "::group::$script"
+            Rscript "$script"
+            echo "::endgroup::"
+          done
+        env:
+          SCRIPTS: ${{ matrix.scripts }}
+          # gh cli (nflverse_save) and piggyback
+          GH_TOKEN: ${{ steps.upload-token.outputs.token }}
+          GITHUB_PAT: ${{ steps.upload-token.outputs.token }}
+          SCRAPEOPS_API_KEY: ${{ secrets.NFLVERSE_SCRAPEOPS_API_KEY }}
