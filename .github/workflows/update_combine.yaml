@@ -1,8 +1,7 @@
+# Started by guga31bb's crontab via workflow_dispatch, in New York time
+# (schedule: https://status.nflverse.com). GitHub's schedule started it hours
+# late, and both together would run every update twice.
 on:
-  # Not dispatched by guga31bb's cron: GitHub's schedule or a manual run.
-  schedule:
-    # twice a day Mar 3-12 (combine week), otherwise on demand
-    - cron: '17 12,17 3-12 3 *'
   workflow_dispatch:
 
 name: Update Combine Data
