@@ -1,14 +1,7 @@
+# Started by guga31bb's crontab via workflow_dispatch, in New York time
+# (schedule: https://status.nflverse.com). GitHub's schedule started it hours
+# late, and both together would run every update twice.
 on:
-  # Not dispatched by guga31bb's cron: GitHub's schedule or a manual run.
-  schedule:
-    # every Wednesday in Jan, Sep-Dec
-    - cron: '23 5 * 9-12,1 3'
-    # daily Feb 1-15 plus every Wednesday in Feb (cron ORs day-of-month and
-    # day-of-week when both are set)
-    - cron: '23 5 1-15 2 3'
-    # daily Apr 23 - May 5 (before, during and after the NFL draft)
-    - cron: '23 5 23-30 4 *'
-    - cron: '23 5 1-5 5 *'
   workflow_dispatch:
 
 name: update_draft_picks
