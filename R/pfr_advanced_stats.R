@@ -25,24 +25,21 @@ pfr_advanced_stat_season <- function(s, type = c("receiving", "rushing", "defens
 
   # Extract Player Information ----------------------------------------------
 
-  player_elements <- tbl_html |>
-    xml2::xml_find_all(".//td[@data-append-csv]")
-
-  players <- tibble::tibble(
-    pfr_id = xml2::xml_attr(player_elements, "data-append-csv"),
-    player = xml2::xml_text(player_elements)
-  ) |>
-    dplyr::distinct() |>
-    dplyr::filter(dplyr::n() == 1, .by = player)
-
+  # Read the ID from the player cell of each row. Players can share a name, so
+  # the IDs can't be joined by name.
+  pfr_ids <- tbl_html |>
+    xml2::xml_find_all(".//tr[.//th or .//td]") |>
+    xml2::xml_find_first(".//td[@data-append-csv]") |>
+    xml2::xml_attr("data-append-csv")
 
   # Extract actual Data -----------------------------------------------------
 
   out <- rvest::html_table(tbl_html) |>
     purrr::pluck(1) |>
     .check_pfr_stats_names() |>
+    # the header rows at the top aren't in the data anymore
+    dplyr::mutate(pfr_id = utils::tail(pfr_ids, dplyr::n())) |>
     dplyr::filter(rk != "Rk", tolower(player) != "league average") |>
-    dplyr::left_join(players, by = "player") |>
     dplyr::rename(tm = team) |>
     dplyr::mutate(
       tm = suppressWarnings(nflreadr::clean_team_abbrs(tm)),
