@@ -46,7 +46,16 @@ scrape_advstats <- function(){
         .progress = TRUE
       )
     ) %>%
-    dplyr::filter(purrr::map_lgl(adv, ~ all(lengths(.x) > 0)))
+    dplyr::filter(
+      purrr::map_lgl(adv, ~ all(purrr::map_int(.x, NROW) > 0)),
+      # Tables can be incomplete for a while after the game. They have no
+      # defensive targets then. Skip these games, so that a later run tries
+      # them again.
+      purrr::map_lgl(adv, function(x) {
+        targeted <- x$def$team[x$def$def_targets > 0]
+        dplyr::n_distinct(targeted, na.rm = TRUE) == 2
+      })
+    )
 
   if(nrow(scrape_games)==0) {
     cli::cli_alert_danger("No new data for scrapes!")
@@ -80,7 +89,9 @@ scrape_advstats <- function(){
                        tag = "advstats_raw",
                        overwrite = TRUE)
 
-  all_games |>
+  # Don't take the games from the archive. It can still have old rows of games
+  # that were removed from the list to scrape them again.
+  dplyr::bind_rows(completed_games, scrape_games) |>
     dplyr::distinct(pfr_game_id, stat_type) |>
     dplyr::arrange(pfr_game_id, stat_type) |>
     write.csv(here::here("build/scraped_games.csv"), quote = TRUE, row.names = FALSE)
